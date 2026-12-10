@@ -120,7 +120,7 @@ def _call_gemini_vision(
     import urllib.error
     import urllib.request
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+    is_vertex_express = api_key.startswith('AQ.')
     parts: List[Dict[str, Any]] = [{"text": prompt}]
     for img in images_rgb:
         parts.append({
@@ -131,26 +131,54 @@ def _call_gemini_vision(
         })
 
     payload = {
-        "contents": [{"parts": parts}],
+        "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
             "temperature": 0.2,
             "response_mime_type": "application/json",
         },
     }
     req_data = json.dumps(payload).encode('utf-8')
-    req = urllib.request.Request(url, data=req_data, headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        res_json = json.loads(response.read().decode('utf-8'))
-        raw_text = res_json['candidates'][0]['content']['parts'][0]['text']
-        parsed = json.loads(raw_text)
-        parsed['source'] = f"Google AI Studio ({model_name})"
-        return parsed
+
+    candidate_models = [model_name]
+    if model_name != 'gemini-2.5-flash':
+        candidate_models.append('gemini-2.5-flash')
+
+    last_err: Optional[Exception] = None
+    for mdl in candidate_models:
+        if is_vertex_express:
+            url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{mdl}:generateContent"
+            headers = {'Content-Type': 'application/json', 'x-goog-api-key': api_key}
+            source_tag = f"Vertex AI Express ({mdl})"
+        else:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent?key={api_key}"
+            headers = {'Content-Type': 'application/json'}
+            source_tag = f"Google AI Studio ({mdl})"
+
+        req = urllib.request.Request(url, data=req_data, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                res_json = json.loads(response.read().decode('utf-8'))
+                raw_text = res_json['candidates'][0]['content']['parts'][0]['text']
+                parsed = json.loads(raw_text)
+                parsed['source'] = source_tag
+                return parsed
+        except urllib.error.HTTPError as e:
+            body = ''
+            try:
+                body = e.read().decode('utf-8')
+            except Exception:
+                pass
+            last_err = RuntimeError(f"HTTP {e.code} ({mdl}): {body or e.reason}")
+            if e.code == 404 and mdl != candidate_models[-1]:
+                continue
+            raise last_err
+    raise last_err or RuntimeError("Gemini request failed")
 
 
 def evaluate_with_google_studio(
     img_rgb: np.ndarray,
     api_key: Optional[str] = None,
-    model_name: str = "gemini-2.0-flash",
+    model_name: str = "gemini-2.5-flash",
     mock_fallback: bool = True,
 ) -> Dict[str, Any]:
     """Submits a single ADAS frame to Google AI Studio Gemini API."""
@@ -163,17 +191,39 @@ def evaluate_with_google_studio(
     try:
         return _call_gemini_vision([img_rgb], ADAS_EVAL_SYSTEM_PROMPT, key, model_name)
     except Exception as e:
-        print(f"[Google AI Studio Error] {e}")
+        print(f"[Google AI Studio Error] {e}", file=sys.stderr)
         if mock_fallback:
             return _offline_heuristic_single(img_rgb)
         raise
+
+
+def _offline_heuristic_compare(raw_rgb: np.ndarray, enh_rgb: np.ndarray) -> Dict[str, Any]:
+    g_raw = cv2.cvtColor(raw_rgb, cv2.COLOR_RGB2GRAY)
+    g_enh = cv2.cvtColor(enh_rgb, cv2.COLOR_RGB2GRAY)
+    l0, l1 = float(g_raw.mean() / 255.0), float(g_enh.mean() / 255.0)
+    s0, s1 = float(cv2.Laplacian(g_raw, cv2.CV_64F).var()), float(cv2.Laplacian(g_enh, cv2.CV_64F).var())
+    sharp_ok = s1 >= 0.90 * max(s0, 1e-4)
+    overexp = l1 > 0.72
+    score = float(np.clip(5.0 + ((l1 - l0) / max(l0, 0.05)) * 1.5 + (1.5 if sharp_ok else -2.0), 1.0, 9.8))
+    return {
+        "source": "offline_heuristic_fallback (Set GEMINI_API_KEY for Google AI Studio)",
+        "visibility_improvement_score": round(score, 1),
+        "sharpness_preserved": bool(sharp_ok),
+        "overexposure_detected": bool(overexp),
+        "raw_visible_objects_count": 0,
+        "enhanced_visible_objects_count": 0,
+        "recommended_verdict": "PASS" if (sharp_ok and not overexp and l1 >= l0) else "CONDITIONAL",
+        "technical_summary": (
+            f"Luminance {l0:.3f} -> {l1:.3f}, Laplacian sharpness {s0:.1f} -> {s1:.1f}."
+        ),
+    }
 
 
 def compare_raw_vs_enhanced_with_google_studio(
     raw_rgb: np.ndarray,
     enh_rgb: np.ndarray,
     api_key: Optional[str] = None,
-    model_name: str = "gemini-2.0-flash",
+    model_name: str = "gemini-2.5-flash",
     mock_fallback: bool = True,
 ) -> Dict[str, Any]:
     """Compares raw low-light vs UNLET-ADAS enhanced frames via Gemini Vision."""
@@ -181,34 +231,14 @@ def compare_raw_vs_enhanced_with_google_studio(
     if not key:
         if not mock_fallback:
             raise ValueError("GEMINI_API_KEY not found.")
-        g_raw = cv2.cvtColor(raw_rgb, cv2.COLOR_RGB2GRAY)
-        g_enh = cv2.cvtColor(enh_rgb, cv2.COLOR_RGB2GRAY)
-        l0, l1 = float(g_raw.mean() / 255.0), float(g_enh.mean() / 255.0)
-        s0, s1 = float(cv2.Laplacian(g_raw, cv2.CV_64F).var()), float(cv2.Laplacian(g_enh, cv2.CV_64F).var())
-        sharp_ok = s1 >= 0.90 * max(s0, 1e-4)
-        overexp = l1 > 0.72
-        score = float(np.clip(5.0 + ((l1 - l0) / max(l0, 0.05)) * 1.5 + (1.5 if sharp_ok else -2.0), 1.0, 9.8))
-        return {
-            "source": "offline_heuristic_fallback (Set GEMINI_API_KEY for Google AI Studio)",
-            "visibility_improvement_score": round(score, 1),
-            "sharpness_preserved": bool(sharp_ok),
-            "overexposure_detected": bool(overexp),
-            "raw_visible_objects_count": 0,
-            "enhanced_visible_objects_count": 0,
-            "recommended_verdict": "PASS" if (sharp_ok and not overexp and l1 >= l0) else "CONDITIONAL",
-            "technical_summary": (
-                f"Luminance {l0:.3f} -> {l1:.3f}, Laplacian sharpness {s0:.1f} -> {s1:.1f}."
-            ),
-        }
+        return _offline_heuristic_compare(raw_rgb, enh_rgb)
 
     try:
         return _call_gemini_vision([raw_rgb, enh_rgb], COMPARE_EVAL_SYSTEM_PROMPT, key, model_name)
     except Exception as e:
-        print(f"[Google AI Studio Error] {e}")
+        print(f"[Google AI Studio Error] {e}", file=sys.stderr)
         if mock_fallback:
-            return compare_raw_vs_enhanced_with_google_studio(
-                raw_rgb, enh_rgb, api_key=None, model_name=model_name, mock_fallback=True
-            )
+            return _offline_heuristic_compare(raw_rgb, enh_rgb)
         raise
 
 
@@ -242,7 +272,7 @@ def main():
     parser.add_argument('--compare', nargs=2, metavar=('RAW', 'ENHANCED'), help='Compare raw vs enhanced image.')
     parser.add_argument('--video', help='Path to MP4 video: extracts frame, enhances via UNLET-ADAS, and compares via Gemini.')
     parser.add_argument('--frame_idx', type=int, default=0, help='Frame index to sample when using --video.')
-    parser.add_argument('--model', default='gemini-2.0-flash', help='Gemini model in Google AI Studio.')
+    parser.add_argument('--model', default='gemini-2.5-flash', help='Gemini model in Google AI Studio / Vertex Express.')
     parser.add_argument('--api_key', help='Google AI Studio API key (or set GEMINI_API_KEY env var).')
     args = parser.parse_args()
 

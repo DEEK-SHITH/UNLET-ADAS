@@ -82,6 +82,24 @@ def test_google_studio_offline_fallbacks(monkeypatch):
     assert 'recommended_verdict' in res2
 
 
+def test_google_studio_http_error_falls_back_without_recursion(monkeypatch):
+    import src.google_studio_eval as gse
+
+    calls = {'n': 0}
+
+    def fake_call(*args, **kwargs):
+        calls['n'] += 1
+        raise RuntimeError("HTTP 404: simulated")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "AIzaSimulatedKey")
+    monkeypatch.setattr(gse, "_call_gemini_vision", fake_call)
+    img = np.full((32, 32, 3), 30, dtype=np.uint8)
+    enh = np.full((32, 32, 3), 90, dtype=np.uint8)
+    res = compare_raw_vs_enhanced_with_google_studio(img, enh, mock_fallback=True)
+    assert calls['n'] == 1
+    assert res['source'].startswith("offline_heuristic_fallback")
+
+
 def test_multivideo_eval_honest_scoring(tmp_path):
     clip = str(tmp_path / 'clip.mp4')
     w = cv2.VideoWriter(clip, cv2.VideoWriter_fourcc(*'mp4v'), 15.0, (256, 144))
