@@ -143,6 +143,7 @@ def download_dataset(api_key, dest_dir, retries=5):
 
 def train(args):
     from ultralytics import YOLO
+    from src.night_aug import NIGHT_YOLO_AUG_KWARGS, augment_yolo_dataset_lowlight
 
     os.makedirs(args.save_dir, exist_ok=True)
 
@@ -159,12 +160,19 @@ def train(args):
         dataset_dir = download_dataset(args.roboflow_key, args.dataset_dir)
         data_yaml = os.path.join(dataset_dir, 'data.yaml')
 
+    night_aug = getattr(args, 'night_aug', True)
+    enh_weights = getattr(args, 'enhancer_weights', None)
+    if night_aug:
+        added = augment_yolo_dataset_lowlight(data_yaml, fraction=0.5, enhancer_weights=enh_weights)
+        print(f'Night augmentation: +{added} synthetic low-light/enhanced samples')
+
     print(f'\nFine-tuning YOLOv8{args.model_size} for pothole detection')
     print(f'Data     : {data_yaml}')
     print(f'Epochs   : {args.epochs}')
     print(f'Image sz : {args.image_size}')
     print('-' * 50)
 
+    train_kwargs = dict(NIGHT_YOLO_AUG_KWARGS) if night_aug else {}
     model = YOLO(f'yolov8{args.model_size}.pt')
     results = model.train(
         data=data_yaml,
@@ -175,6 +183,7 @@ def train(args):
         project=args.save_dir,
         name='pothole_run',
         exist_ok=True,
+        **train_kwargs,
     )
 
     best = os.path.join(
@@ -203,13 +212,18 @@ def parse_args():
                         'data.yaml (skips the Roboflow download).')
     p.add_argument('--dataset_dir', default='./data/pothole_dataset')
     p.add_argument('--save_dir', default='./checkpoints')
-    p.add_argument('--model_size', default='n', choices=['n', 's', 'm'],
-                   help='YOLOv8 size to fine-tune. n = fastest/smallest, '
-                        'matches the lightweight theme of this project.')
+    p.add_argument('--model_size', default='s', choices=['n', 's', 'm'],
+                   help='YOLOv8 size to fine-tune. s = higher recall for '
+                        'small night potholes/trenches while staying real-time.')
     p.add_argument('--epochs', type=int, default=100)
     p.add_argument('--batch_size', type=int, default=16)
     p.add_argument('--image_size', type=int, default=640)
     p.add_argument('--patience', type=int, default=20)
+    p.add_argument('--no_night_aug', dest='night_aug', action='store_false',
+                   help='Disable nighttime photometric & Zero-DCE++ augmentations.')
+    p.add_argument('--enhancer_weights', default=None,
+                   help='Optional Zero-DCE++ weights to pass dark copies through.')
+    p.set_defaults(night_aug=True)
     return p.parse_args()
 
 

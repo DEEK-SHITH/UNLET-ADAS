@@ -272,13 +272,13 @@ def create_scenario_test_videos(
 class MultiVideoBenchmark:
     """Automated multi-video benchmark across the 6 integrated ADAS modules."""
 
-    def __init__(self, device: str = 'cpu'):
+    def __init__(self, device: str = 'cpu', enhancer_weights: Optional[str] = None):
         self.device = torch.device(device if torch.cuda.is_available() and device == 'cuda' else 'cpu')
         print(f"[Benchmark] Initializing 6-module ADAS pipeline on {self.device}...")
 
         # 1. UNLET-ADAS Enhancer
         self.enhancer = build_model().to(self.device).eval()
-        weights_path = os.path.join(ROOT, 'app', 'zerodce_cbam_best.pt')
+        weights_path = enhancer_weights or os.path.join(ROOT, 'app', 'zerodce_cbam_best.pt')
         if os.path.exists(weights_path):
             self.enhancer.load_state_dict(torch.load(weights_path, map_location=self.device))
             print(f"  [OK] Enhancer loaded ({weights_path})")
@@ -754,6 +754,11 @@ def main():
     parser.add_argument('--rebuild_clips', action='store_true')
     parser.add_argument('--device', default='cpu')
     parser.add_argument(
+        '--enhancer_weights',
+        default=None,
+        help='Optional Zero-DCE++ checkpoint path for A/B comparison.',
+    )
+    parser.add_argument(
         '--out',
         default=os.path.join(ROOT, 'results', 'multi_video_benchmark_report.json'),
     )
@@ -773,7 +778,7 @@ def main():
         )
 
     print("[Step 2] Running automated 6-module benchmark...")
-    bench = MultiVideoBenchmark(device=args.device)
+    bench = MultiVideoBenchmark(device=args.device, enhancer_weights=args.enhancer_weights)
     report = bench.run_all_scenarios(scenario_meta, frames_per_video=args.frames_per_video)
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)

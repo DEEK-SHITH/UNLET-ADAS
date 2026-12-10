@@ -2,15 +2,15 @@
   "total_scenarios": 5,
   "passed_scenarios": 5,
   "pass_rate_pct": 100.0,
-  "mean_operational_video_score": 92.1,
-  "overall_6module_combined_score": 86.4,
+  "mean_operational_video_score": 92.7,
+  "overall_6module_combined_score": 86.5,
   "module_scores": {
     "1_lowlight_enhancer_operational": 98.5,
     "2_vehicle_detector_val_mAP50": 80.5,
     "3_pothole_detector_val_mAP50": 76.9,
     "4_indian_sign_detector_val_mAP50": 77.1,
     "5_lane_tracker_operational_continuity": 100.0,
-    "6_midas_depth_operational_coherence": 85.4
+    "6_midas_depth_operational_coherence": 85.7
   },
   "validated_detector_training_metrics": {
     "vehicles_lowlight": {
@@ -39,15 +39,15 @@
       "scenario_type": "night_highway",
       "operational_score": 98.9,
       "frames_evaluated": 20,
-      "enhancer_fps": 6.6,
+      "enhancer_fps": 6.8,
       "enhancement": {
         "raw_lum": 0.0456,
-        "enh_lum": 0.1809,
-        "lum_gain_pct": 296.5,
-        "contrast_gain_pct": 186.9,
+        "enh_lum": 0.187,
+        "lum_gain_pct": 309.7,
+        "contrast_gain_pct": 190.8,
         "raw_sharpness": 10.9,
-        "enh_sharpness": 55.2,
-        "sharpness_ratio": 5.06,
+        "enh_sharpness": 51.3,
+        "sharpness_ratio": 4.708,
         "is_blur_free": true,
         "module_score": 100.0
       },
@@ -74,52 +74,52 @@
       },
       "depth": {
         "valid_frames": 2,
-        "gradient_energy": 0.0207,
+        "gradient_energy": 0.0208,
         "module_score": 95.0
       }
     },
     "scenario_2_urban_traffic_lowlight": {
       "status": "PASS",
       "scenario_type": "paired_lowlight_traffic",
-      "operational_score": 81.4,
+      "operational_score": 84.7,
       "frames_evaluated": 20,
-      "enhancer_fps": 7.6,
+      "enhancer_fps": 7.5,
       "enhancement": {
         "raw_lum": 0.0576,
-        "enh_lum": 0.381,
-        "lum_gain_pct": 561.0,
-        "contrast_gain_pct": 422.5,
+        "enh_lum": 0.3388,
+        "lum_gain_pct": 487.9,
+        "contrast_gain_pct": 377.0,
         "raw_sharpness": 8.0,
-        "enh_sharpness": 219.7,
-        "sharpness_ratio": 27.469,
+        "enh_sharpness": 183.2,
+        "sharpness_ratio": 22.899,
         "is_blur_free": true,
         "module_score": 100.0
       },
       "vehicle_detection": {
         "ref_detections": 22,
         "raw_detections": 15,
-        "enh_detections": 20,
+        "enh_detections": 21,
         "raw_recall_pct": 40.9,
-        "enh_recall_pct": 54.5,
-        "det_gain_pct": 33.3,
-        "module_score": 64.7
+        "enh_recall_pct": 59.1,
+        "det_gain_pct": 40.0,
+        "module_score": 72.8
       },
       "potholes": {
         "raw_detections": 1,
-        "enh_detections": 4
+        "enh_detections": 3
       },
       "signs": {
         "enh_detections": 1
       },
       "lanes": {
         "raw_continuity_pct": 0.0,
-        "enh_continuity_pct": 0.0,
+        "enh_continuity_pct": 25.0,
         "module_score": null
       },
       "depth": {
         "valid_frames": 2,
-        "gradient_energy": 0.015,
-        "module_score": 71.4
+        "gradient_energy": 0.0153,
+        "module_score": 72.7
       }
     },
     "scenario_3_adverse_weather_glare": {
@@ -127,15 +127,15 @@
       "scenario_type": "weather_glare",
       "operational_score": 98.9,
       "frames_evaluated": 20,
-      "enhancer_fps": 6.5,
+      "enhancer_fps": 8.4,
       "enhancement": {
         "raw_lum": 0.078,
-        "enh_lum": 0.3346,
-        "lum_gain_pct": 328.7,
-        "contrast_gain_pct": 53.0,
+        "enh_lum": 0.2367,
+        "lum_gain_pct": 203.3,
+        "contrast_gain_pct": 36.9,
         "raw_sharpness": 194.9,
-        "enh_sharpness": 206.1,
-        "sharpness_ratio": 1.057,
+        "enh_sharpness": 203.9,
+        "sharpness_ratio": 1.046,
         "is_blur_free": true,
         "module_score": 100.0
       },
@@ -150,10 +150,10 @@
       },
       "potholes": {
         "raw_detections": 0,
-        "enh_detections": 1
+        "enh_detections": 0
       },
       "signs": {
-        "enh_detections": 1
+        "enh_detections": 0
       },
       "lanes": {
         "raw_continuity_pct": 100.0,
@@ -162,24 +162,24 @@
       },
       "depth": {
         "valid_frames": 2,
-        "gradient_energy": 0.025,
+        "gradient_energy": 0.0253,
         "module_score": 95.0
       }
     },
     "scenario_4_indian_street_hazards": {
       "status": "PASS",
       "scenario_type": "indian_street",
-      "operational_score": 88.3,
+      "operational_score": 88.4,
       "frames_evaluated": 20,
-      "enhancer_fps": 8.7,
+      "enhancer_fps": 10.6,
       "enhancement": {
         "raw_lum": 0.3006,
-        "enh_lum": 0.3204,
-        "lum_gain_pct": 6.6,
-        "contrast_gain_pct": 0.7,
+        "enh_lum": 0.321,
+        "lum_gain_pct": 6.8,
+        "contrast_gain_pct": 1.2,
         "raw_sharpness": 32.7,
-        "enh_sharpness": 37.8,
-        "sharpness_ratio": 1.159,
+        "enh_sharpness": 38.1,
+        "sharpness_ratio": 1.166,
         "is_blur_free": true,
         "module_score": 92.5
       },
@@ -200,14 +200,14 @@
         "enh_detections": 0
       },
       "lanes": {
-        "raw_continuity_pct": 20.0,
-        "enh_continuity_pct": 60.0,
+        "raw_continuity_pct": 50.0,
+        "enh_continuity_pct": 80.0,
         "module_score": null
       },
       "depth": {
         "valid_frames": 2,
-        "gradient_energy": 0.0177,
-        "module_score": 84.2
+        "gradient_energy": 0.0178,
+        "module_score": 84.4
       }
     },
     "scenario_5_day_dusk_transition": {
@@ -215,15 +215,15 @@
       "scenario_type": "day_dusk_transition",
       "operational_score": 92.8,
       "frames_evaluated": 20,
-      "enhancer_fps": 6.5,
+      "enhancer_fps": 6.3,
       "enhancement": {
         "raw_lum": 0.2536,
-        "enh_lum": 0.3901,
-        "lum_gain_pct": 53.8,
-        "contrast_gain_pct": 31.7,
+        "enh_lum": 0.3831,
+        "lum_gain_pct": 51.1,
+        "contrast_gain_pct": 31.8,
         "raw_sharpness": 160.8,
-        "enh_sharpness": 258.3,
-        "sharpness_ratio": 1.607,
+        "enh_sharpness": 253.5,
+        "sharpness_ratio": 1.577,
         "is_blur_free": true,
         "module_score": 100.0
       },
@@ -255,5 +255,5 @@
       }
     }
   },
-  "evaluation_timestamp": "2026-12-11 00:11:42"
+  "evaluation_timestamp": "2026-12-11 00:55:52"
 }

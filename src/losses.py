@@ -151,16 +151,17 @@ class UNLETLoss(nn.Module):
     - color_constancy weight = 50 (key fix for green tint)
     - ssim weight = 2 (better structural preservation)
     """
-    def __init__(self, device='cuda'):
+    def __init__(self, device='cuda', exposure_target=0.6, use_perceptual=True):
         super().__init__()
-        self.perceptual = VGGPerceptualLoss(device)
+        self.perceptual = VGGPerceptualLoss(device) if use_perceptual else None
         self.ssim       = SSIMLoss()
+        self.exposure_target = float(exposure_target)
 
     def forward(self, enhanced, curves, original, target=None):
         # Unsupervised losses (always computed)
         loss = (
             50.0  * color_constancy_loss(enhanced) +
-            10.0  * exposure_loss(enhanced) +
+            10.0  * exposure_loss(enhanced, target=self.exposure_target) +
             1.0   * spatial_consistency_loss(enhanced, original) +
             200.0 * smoothness_loss(curves)
         )
@@ -176,11 +177,13 @@ class UNLETLoss(nn.Module):
             has_gt = target.reshape(target.size(0), -1).sum(dim=1) > 0
             if has_gt.any():
                 e, t = enhanced[has_gt], target[has_gt]
-                loss = loss + (
+                sup = (
                     1.0 * F.l1_loss(e, t) +
-                    0.1 * self.perceptual(e, t) +
                     2.0 * self.ssim(e, t) +
                     0.1 * frequency_loss(e, t)
                 )
+                if self.perceptual is not None:
+                    sup = sup + 0.1 * self.perceptual(e, t)
+                loss = loss + sup
 
         return loss

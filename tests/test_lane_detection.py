@@ -265,3 +265,20 @@ def test_lane_tracker_ema_smooths_jitter():
     assert l2 == (50, 300, 190, 165)
     assert r2 == (370, 300, 230, 165)
 
+
+def test_detect_lanes_windshield_fallback_above_dashboard():
+    import cv2
+    h, w = 400, 300
+    # Dark interior cabin + dashboard in bottom half, lit road with converging lines in upper band
+    frame = np.full((h, w, 3), 20, dtype=np.uint8)
+    frame[int(h * 0.34):int(h * 0.52), :] = (90, 90, 90)
+    cv2.line(frame, (int(w * 0.16), int(h * 0.50)), (int(w * 0.42), int(h * 0.36)), (240, 240, 240), 4)
+    cv2.line(frame, (int(w * 0.84), int(h * 0.50)), (int(w * 0.58), int(h * 0.36)), (240, 240, 240), 4)
+
+    left, right = detect_lanes(frame)
+    assert left is not None and right is not None
+    assert left[0] < right[0]
+    assert left[2] < right[2]
+    assert left[1] <= int(h * 0.52) and right[1] <= int(h * 0.52)
+
+

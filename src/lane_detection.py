@@ -200,6 +200,63 @@ class LaneTracker:
         self._miss_right = 0
 
 
+def _detect_windshield_lanes(frame_rgb, gray, h, w):
+    """
+    Secondary lane/road-edge scan for cabin-mounted cameras where a steering
+    wheel and dashboard occupy the lower 45-55% of the frame, pushing the
+    windshield view up into the [0.35h .. 0.50h] band.
+    """
+    if h < 64 or w < 64:
+        return None, None
+    bottom_m = float(gray[int(h * 0.60):, :].mean())
+    upper_m = float(gray[int(h * 0.30):int(h * 0.54), :].mean())
+    if not (bottom_m < upper_m * 0.90 or bottom_m < 55.0):
+        return None, None
+
+    hsv = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2HSV)
+    white_m = cv2.inRange(hsv, np.array([0, 0, 155]), np.array([180, 65, 255]))
+    yellow_m = cv2.inRange(hsv, np.array([10, 40, 85]), np.array([40, 255, 255]))
+    color_m = cv2.bitwise_or(white_m, yellow_m)
+    edges = cv2.Canny(cv2.GaussianBlur(color_m, (5, 5), 0), 40, 130)
+    edges_g = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 50, 145)
+    edges = cv2.bitwise_or(edges, edges_g)
+
+    mask = np.zeros_like(edges)
+    yt, yb = int(h * 0.35), int(h * 0.50)
+    poly = np.array([[
+        (int(w * 0.05), yb),
+        (int(w * 0.95), yb),
+        (int(w * 0.66), yt),
+        (int(w * 0.34), yt),
+    ]], dtype=np.int32)
+    cv2.fillPoly(mask, poly, 255)
+
+    segs = cv2.HoughLinesP(
+        cv2.bitwise_and(edges, mask), rho=2, theta=np.pi / 180,
+        threshold=16, minLineLength=max(10, int(w * 0.02)), maxLineGap=60)
+    left, right = [], []
+    if segs is not None:
+        for seg in segs:
+            x1, y1, x2, y2 = seg.reshape(-1)
+            if x2 == x1:
+                continue
+            slope = (y2 - y1) / (x2 - x1)
+            if abs(slope) < 0.28 or abs(slope) > 3.2:
+                continue
+            cx = 0.5 * (x1 + x2)
+            if slope < 0 and cx <= 0.62 * w:
+                left.append((x1, y1, x2, y2))
+            elif slope > 0 and cx >= 0.38 * w:
+                right.append((x1, y1, x2, y2))
+
+    ll = _fit_lane_curve(left, h, y_top_frac=0.35, y_bottom_frac=0.50)
+    rl = _fit_lane_curve(right, h, y_top_frac=0.35, y_bottom_frac=0.50)
+    if ll is not None and rl is not None:
+        if ll[0] >= rl[0] or ll[2] >= rl[2] or (rl[2] - ll[2]) < int(w * 0.04):
+            return None, None
+    return ll, rl
+
+
 def detect_lanes(frame_rgb, canny_lo=50, canny_hi=150,
                   hough_threshold=25, min_line_len=30, max_line_gap=80,
                   roi_top=0.55, roi_bottom=1.0, tracker=None):
@@ -255,6 +312,11 @@ def detect_lanes(frame_rgb, canny_lo=50, canny_hi=150,
     if left_lane is not None and right_lane is not None:
         if left_lane[0] >= right_lane[0] or left_lane[2] >= right_lane[2]:
             left_lane, right_lane = None, None
+
+    if (left_lane is None and right_lane is None
+            and roi_top == 0.55 and roi_bottom == 1.0
+            and canny_lo == 50 and canny_hi == 150):
+        left_lane, right_lane = _detect_windshield_lanes(frame_rgb, gray, h, w)
 
     if tracker is not None:
         return tracker.update(left_lane, right_lane)

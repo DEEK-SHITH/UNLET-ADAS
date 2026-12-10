@@ -82,16 +82,21 @@ class LOLDataset(Dataset):
     """
 
     def __init__(self, low_dir, high_dir=None, size=256,
-                 extra_low_dirs=None):
+                 extra_low_dirs=None, file_list=None):
         self.size = size
-        self.lows = _glob_images(low_dir)
         self.hmap = {}
+        if file_list is not None:
+            self.lows = list(file_list)
+            print(f'  {len(self.lows)} unpaired images (split subset)')
+            return
+        self.lows = _glob_images(low_dir) if low_dir else []
         if high_dir and os.path.exists(high_dir):
             highs = _glob_images(high_dir)
             self.hmap = {
                 os.path.basename(p): p for p in highs}
-        print(f'  {len(self.lows)} paired images '
-              f'from {os.path.basename(low_dir)}')
+        if low_dir:
+            print(f'  {len(self.lows)} paired images '
+                  f'from {os.path.basename(low_dir)}')
 
         extra_count = 0
         for extra_dir in (extra_low_dirs or []):
@@ -177,28 +182,59 @@ def train(args):
 
     # Datasets
     print('\nLoading datasets...')
-    train_ds = LOLDataset(
-        os.path.join(args.data_root, 'our485', 'low'),
-        os.path.join(args.data_root, 'our485', 'high'),
-        extra_low_dirs=args.extra_low_dirs)
-    # Validation stays on LOL's own eval15 only -- mixing in unpaired
-    # images here would make PSNR/SSIM incomparable across runs (they
-    # can only be computed where a real ground truth exists).
-    val_ds   = LOLDataset(
-        os.path.join(args.data_root, 'eval15', 'low'),
-        os.path.join(args.data_root, 'eval15', 'high'))
+    image_size = getattr(args, 'image_size', 256)
+    unpaired_only = getattr(args, 'unpaired_only', False)
+    if unpaired_only:
+        all_unpaired = []
+        for extra_dir in (args.extra_low_dirs or []):
+            if extra_dir and os.path.isdir(extra_dir):
+                all_unpaired.extend(_glob_images(extra_dir))
+        if len(all_unpaired) < 2:
+            raise ValueError(
+                'Need at least 2 images in --extra_low_dirs when '
+                '--unpaired_only is enabled.')
+        val_step = max(2, int(round(1.0 / 0.15)))
+        val_files = [p for i, p in enumerate(all_unpaired) if i % val_step == 0]
+        train_files = [p for i, p in enumerate(all_unpaired) if i % val_step != 0]
+        train_ds = LOLDataset(None, size=image_size, file_list=train_files)
+        val_ds = LOLDataset(None, size=image_size, file_list=val_files)
+    else:
+        train_ds = LOLDataset(
+            os.path.join(args.data_root, 'our485', 'low'),
+            os.path.join(args.data_root, 'our485', 'high'),
+            size=image_size,
+            extra_low_dirs=args.extra_low_dirs)
+        # Validation stays on LOL's own eval15 only -- mixing in unpaired
+        # images here would make PSNR/SSIM incomparable across runs (they
+        # can only be computed where a real ground truth exists).
+        val_ds   = LOLDataset(
+            os.path.join(args.data_root, 'eval15', 'low'),
+            os.path.join(args.data_root, 'eval15', 'high'),
+            size=image_size)
 
+    workers = 2 if DEVICE.type == 'cuda' else 0
+    pin_mem = DEVICE.type == 'cuda'
     train_dl = DataLoader(
         train_ds, batch_size=args.batch_size,
-        shuffle=True, num_workers=2, pin_memory=True)
+        shuffle=True, num_workers=workers, pin_memory=pin_mem)
     val_dl   = DataLoader(
         val_ds, batch_size=4,
-        shuffle=False, num_workers=2, pin_memory=True)
+        shuffle=False, num_workers=workers, pin_memory=pin_mem)
 
     # Model
     model     = build_model(
         use_cbam=not getattr(args, 'no_cbam', False)).to(DEVICE)
-    criterion = UNLETLoss(device=str(DEVICE)).to(DEVICE)
+    init_weights = getattr(args, 'init_weights', None)
+    if init_weights and not args.resume:
+        state = torch.load(init_weights, map_location=DEVICE)
+        model.load_state_dict(state)
+        print(f'Loaded initial weights for fine-tuning: {init_weights}')
+
+    exposure_target = getattr(args, 'exposure_target', 0.6)
+    criterion = UNLETLoss(
+        device=str(DEVICE),
+        exposure_target=exposure_target,
+        use_perceptual=not unpaired_only).to(DEVICE)
     optimizer = torch.optim.Adam(
         model.parameters(), lr=args.lr, weight_decay=1e-5)
     scheduler = CosineAnnealingLR(
@@ -208,7 +244,8 @@ def train(args):
     patience    = 0
     history     = {'train': [], 'val': [], 'psnr': [], 'ssim': []}
     start_epoch = 0
-    weights     = os.path.join(args.save_dir, 'zerodce_cbam_best.pt')
+    save_name   = getattr(args, 'save_name', 'zerodce_cbam_best.pt')
+    weights     = os.path.join(args.save_dir, save_name)
     resume_path = os.path.join(args.save_dir, 'resume_state.pt')
 
     if args.resume:
@@ -351,6 +388,21 @@ def parse_args():
                         'src/prepare_extra_lowlight.py.')
     p.add_argument('--save_dir',
                    default='./checkpoints')
+    p.add_argument('--save_name',
+                   default='zerodce_cbam_best.pt',
+                   help='Filename for the best checkpoint inside --save_dir.')
+    p.add_argument('--init_weights',
+                   default=None,
+                   help='Optional checkpoint to fine-tune from (e.g. '
+                        'app/zerodce_cbam_best.pt) instead of training '
+                        'from scratch.')
+    p.add_argument('--exposure_target',
+                   type=float, default=0.6,
+                   help='Target mean patch brightness for exposure_loss '
+                        '(0.6 default; 0.45 prevents night dashcam glare bloom).')
+    p.add_argument('--unpaired_only', action='store_true',
+                   help='Fine-tune purely on --extra_low_dirs using '
+                        'unsupervised losses (skips LOL our485/eval15).')
     p.add_argument('--no_cbam', action='store_true',
                    help='Ablation: replace all seven CBAM modules '
                         'with identity (21,769 -> 19,291 params).')

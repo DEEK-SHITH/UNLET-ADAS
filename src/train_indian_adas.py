@@ -94,23 +94,47 @@ def download_indian_dataset(api_key: str, dest_dir: str,
     return os.path.join(dataset.location, 'data.yaml')
 
 
+def bootstrap_video_frames(video_paths, dest_dir: str, every_n: int = 30, max_per_video: int = 40):
+    """Extracts night dashcam frames into <dest_dir>/images/train for Indian ADAS dataset creation."""
+    from src.prepare_extra_lowlight import extract_video_frames
+    img_dir = os.path.join(dest_dir, 'images', 'train')
+    os.makedirs(img_dir, exist_ok=True)
+    total = 0
+    for vp in video_paths:
+        if os.path.exists(vp):
+            total += extract_video_frames(vp, img_dir, every_n=every_n, max_frames=max_per_video)
+        else:
+            print(f"Skipping missing video: {vp}")
+    print(f"Extracted {total} keyframes into {img_dir}")
+    return total
+
+
 def train(data_yaml: str,
           model_name: str = 'yolov8s.pt',
           epochs: int = 60,
           batch_size: int = 16,
           imgsz: int = 640,
           save_dir: str = 'app',
-          device: str = ''):
+          device: str = '',
+          night_aug: bool = True,
+          enhancer_weights: str | None = None):
     """Fine-tunes YOLOv8 on the Indian traffic dataset."""
     from ultralytics import YOLO
+    from src.night_aug import NIGHT_YOLO_AUG_KWARGS, augment_yolo_dataset_lowlight
+
+    if night_aug:
+        added = augment_yolo_dataset_lowlight(data_yaml, fraction=0.5, enhancer_weights=enhancer_weights)
+        print(f"Night augmentation: +{added} synthetic low-light/enhanced samples")
 
     print(f"\n=======================================================")
     print(f"Starting UNLET-ADAS Indian Traffic Model Training")
     print(f"Base model : {model_name}")
     print(f"Config     : {data_yaml}")
     print(f"Epochs     : {epochs} | Batch: {batch_size} | Size: {imgsz}")
+    print(f"Night Aug  : {night_aug}")
     print(f"=======================================================\n")
 
+    train_kwargs = dict(NIGHT_YOLO_AUG_KWARGS) if night_aug else {}
     model = YOLO(model_name)
     results = model.train(
         data=data_yaml,
@@ -121,6 +145,7 @@ def train(data_yaml: str,
         plots=True,
         save=True,
         verbose=True,
+        **train_kwargs,
     )
 
     best_pt = os.path.join(model.trainer.save_dir, 'weights', 'best.pt')
@@ -141,7 +166,17 @@ def main():
     parser.add_argument('--imgsz', type=int, default=640, help='Image resolution')
     parser.add_argument('--model', type=str, default='yolov8s.pt', help='Base YOLOv8 model')
     parser.add_argument('--dest_dir', type=str, default='./data/indian_adas', help='Dataset directory')
+    parser.add_argument('--extract_videos', nargs='+', default=None,
+                        help='Optional dashcam video paths to extract keyframes into images/train.')
+    parser.add_argument('--no_night_aug', dest='night_aug', action='store_false',
+                        help='Disable nighttime photometric & Zero-DCE++ augmentations.')
+    parser.add_argument('--enhancer_weights', type=str, default=None,
+                        help='Optional Zero-DCE++ checkpoint for low-light augmentation.')
+    parser.set_defaults(night_aug=True)
     args = parser.parse_args()
+
+    if args.extract_videos:
+        bootstrap_video_frames(args.extract_videos, args.dest_dir)
 
     if args.data_yaml and os.path.exists(args.data_yaml):
         data_yaml = args.data_yaml
@@ -154,7 +189,8 @@ def main():
         return
 
     train(data_yaml=data_yaml, model_name=args.model, epochs=args.epochs,
-          batch_size=args.batch_size, imgsz=args.imgsz)
+          batch_size=args.batch_size, imgsz=args.imgsz,
+          night_aug=args.night_aug, enhancer_weights=args.enhancer_weights)
 
 
 if __name__ == '__main__':

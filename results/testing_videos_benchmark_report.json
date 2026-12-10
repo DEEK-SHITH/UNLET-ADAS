@@ -1,0 +1,391 @@
+{
+  "total_scenarios": 8,
+  "passed_scenarios": 8,
+  "pass_rate_pct": 100.0,
+  "mean_operational_video_score": 88.5,
+  "overall_6module_combined_score": 79.6,
+  "module_scores": {
+    "1_lowlight_enhancer_operational": 96.9,
+    "2_vehicle_detector_val_mAP50": 80.5,
+    "3_pothole_detector_val_mAP50": 76.9,
+    "4_indian_sign_detector_val_mAP50": 77.1,
+    "5_lane_tracker_operational_continuity": 83.8,
+    "6_midas_depth_operational_coherence": 62.7
+  },
+  "validated_detector_training_metrics": {
+    "vehicles_lowlight": {
+      "precision_pct": 82.2,
+      "recall_pct": 72.2,
+      "mAP50_pct": 80.5,
+      "mAP50_95_pct": 53.5
+    },
+    "potholes": {
+      "precision_pct": 80.1,
+      "recall_pct": 70.6,
+      "mAP50_pct": 76.9,
+      "mAP50_95_pct": 48.7
+    },
+    "indian_signs": {
+      "precision_pct": 76.9,
+      "recall_pct": 70.9,
+      "mAP50_pct": 77.1,
+      "mAP50_95_pct": 65.0
+    }
+  },
+  "status": "ALL_PASS",
+  "scenarios": {
+    "night_drive": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 93.8,
+      "frames_evaluated": 15,
+      "enhancer_fps": 4.5,
+      "enhancement": {
+        "raw_lum": 0.045,
+        "enh_lum": 0.1739,
+        "lum_gain_pct": 286.4,
+        "contrast_gain_pct": 180.4,
+        "raw_sharpness": 11.1,
+        "enh_sharpness": 33.8,
+        "sharpness_ratio": 3.05,
+        "is_blur_free": true,
+        "module_score": 100.0
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 0,
+        "enh_detections": 3,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 300.0,
+        "module_score": 100.0
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 0
+      },
+      "signs": {
+        "enh_detections": 0
+      },
+      "lanes": {
+        "raw_continuity_pct": 86.7,
+        "enh_continuity_pct": 93.3,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0145,
+        "module_score": 69.1
+      }
+    },
+    "v1": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 89.5,
+      "frames_evaluated": 15,
+      "enhancer_fps": 6.1,
+      "enhancement": {
+        "raw_lum": 0.098,
+        "enh_lum": 0.2178,
+        "lum_gain_pct": 122.2,
+        "contrast_gain_pct": 62.0,
+        "raw_sharpness": 168.2,
+        "enh_sharpness": 314.2,
+        "sharpness_ratio": 1.868,
+        "is_blur_free": true,
+        "module_score": 100.0
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 14,
+        "enh_detections": 16,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 14.3,
+        "module_score": 97.1
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 0
+      },
+      "signs": {
+        "enh_detections": 0
+      },
+      "lanes": {
+        "raw_continuity_pct": 6.7,
+        "enh_continuity_pct": 33.3,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.011,
+        "module_score": 52.2
+      }
+    },
+    "v2": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 75.1,
+      "frames_evaluated": 15,
+      "enhancer_fps": 6.0,
+      "enhancement": {
+        "raw_lum": 0.2728,
+        "enh_lum": 0.3208,
+        "lum_gain_pct": 17.6,
+        "contrast_gain_pct": 8.2,
+        "raw_sharpness": 160.0,
+        "enh_sharpness": 182.9,
+        "sharpness_ratio": 1.143,
+        "is_blur_free": true,
+        "module_score": 92.5
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 9,
+        "enh_detections": 7,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": -22.2,
+        "module_score": 66.1
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 0
+      },
+      "signs": {
+        "enh_detections": 0
+      },
+      "lanes": {
+        "raw_continuity_pct": 0.0,
+        "enh_continuity_pct": 0.0,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0104,
+        "module_score": 49.3
+      }
+    },
+    "v3": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 90.6,
+      "frames_evaluated": 15,
+      "enhancer_fps": 4.7,
+      "enhancement": {
+        "raw_lum": 0.0345,
+        "enh_lum": 0.0916,
+        "lum_gain_pct": 165.1,
+        "contrast_gain_pct": 78.4,
+        "raw_sharpness": 151.5,
+        "enh_sharpness": 334.1,
+        "sharpness_ratio": 2.205,
+        "is_blur_free": true,
+        "module_score": 100.0
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 6,
+        "enh_detections": 9,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 50.0,
+        "module_score": 100.0
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 0
+      },
+      "signs": {
+        "enh_detections": 1
+      },
+      "lanes": {
+        "raw_continuity_pct": 86.7,
+        "enh_continuity_pct": 93.3,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0111,
+        "module_score": 52.8
+      }
+    },
+    "v4": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 93.6,
+      "frames_evaluated": 15,
+      "enhancer_fps": 4.7,
+      "enhancement": {
+        "raw_lum": 0.0455,
+        "enh_lum": 0.1356,
+        "lum_gain_pct": 198.2,
+        "contrast_gain_pct": 93.5,
+        "raw_sharpness": 85.3,
+        "enh_sharpness": 191.0,
+        "sharpness_ratio": 2.239,
+        "is_blur_free": true,
+        "module_score": 100.0
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 2,
+        "enh_detections": 5,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 150.0,
+        "module_score": 100.0
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 2
+      },
+      "signs": {
+        "enh_detections": 0
+      },
+      "lanes": {
+        "raw_continuity_pct": 93.3,
+        "enh_continuity_pct": 100.0,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0143,
+        "module_score": 68.0
+      }
+    },
+    "v5": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 94.6,
+      "frames_evaluated": 15,
+      "enhancer_fps": 4.7,
+      "enhancement": {
+        "raw_lum": 0.041,
+        "enh_lum": 0.1497,
+        "lum_gain_pct": 264.9,
+        "contrast_gain_pct": 108.1,
+        "raw_sharpness": 112.9,
+        "enh_sharpness": 259.9,
+        "sharpness_ratio": 2.302,
+        "is_blur_free": true,
+        "module_score": 100.0
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 10,
+        "enh_detections": 17,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 70.0,
+        "module_score": 100.0
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 3
+      },
+      "signs": {
+        "enh_detections": 0
+      },
+      "lanes": {
+        "raw_continuity_pct": 93.3,
+        "enh_continuity_pct": 100.0,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0154,
+        "module_score": 73.2
+      }
+    },
+    "v6": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 85.9,
+      "frames_evaluated": 15,
+      "enhancer_fps": 2434.1,
+      "enhancement": {
+        "raw_lum": 0.5189,
+        "enh_lum": 0.5189,
+        "lum_gain_pct": 0.0,
+        "contrast_gain_pct": 0.0,
+        "raw_sharpness": 1796.6,
+        "enh_sharpness": 1796.6,
+        "sharpness_ratio": 1.0,
+        "is_blur_free": true,
+        "module_score": 100.0
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 10,
+        "enh_detections": 10,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 0.0,
+        "module_score": 85.0
+      },
+      "potholes": {
+        "raw_detections": 10,
+        "enh_detections": 10
+      },
+      "signs": {
+        "enh_detections": 0
+      },
+      "lanes": {
+        "raw_continuity_pct": 20.0,
+        "enh_continuity_pct": 80.0,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0114,
+        "module_score": 54.3
+      }
+    },
+    "v7": {
+      "status": "PASS",
+      "scenario_type": "real_video",
+      "operational_score": 85.3,
+      "frames_evaluated": 15,
+      "enhancer_fps": 5.5,
+      "enhancement": {
+        "raw_lum": 0.1274,
+        "enh_lum": 0.2266,
+        "lum_gain_pct": 77.9,
+        "contrast_gain_pct": 47.3,
+        "raw_sharpness": 100.1,
+        "enh_sharpness": 198.2,
+        "sharpness_ratio": 1.979,
+        "is_blur_free": true,
+        "module_score": 82.5
+      },
+      "vehicle_detection": {
+        "ref_detections": null,
+        "raw_detections": 15,
+        "enh_detections": 16,
+        "raw_recall_pct": null,
+        "enh_recall_pct": null,
+        "det_gain_pct": 6.7,
+        "module_score": 90.7
+      },
+      "potholes": {
+        "raw_detections": 0,
+        "enh_detections": 0
+      },
+      "signs": {
+        "enh_detections": 2
+      },
+      "lanes": {
+        "raw_continuity_pct": 93.3,
+        "enh_continuity_pct": 86.7,
+        "module_score": null
+      },
+      "depth": {
+        "valid_frames": 2,
+        "gradient_energy": 0.0175,
+        "module_score": 83.1
+      }
+    }
+  },
+  "evaluation_timestamp": "2026-12-11 00:57:08"
+}
