@@ -154,7 +154,7 @@ def evaluate_with_google_studio(
     mock_fallback: bool = True,
 ) -> Dict[str, Any]:
     """Submits a single ADAS frame to Google AI Studio Gemini API."""
-    key = api_key or os.environ.get("GEMINI_API_KEY")
+    key = os.environ.get("GEMINI_API_KEY") if api_key is None else api_key
     if not key:
         if mock_fallback:
             return _offline_heuristic_single(img_rgb)
@@ -177,7 +177,7 @@ def compare_raw_vs_enhanced_with_google_studio(
     mock_fallback: bool = True,
 ) -> Dict[str, Any]:
     """Compares raw low-light vs UNLET-ADAS enhanced frames via Gemini Vision."""
-    key = api_key or os.environ.get("GEMINI_API_KEY")
+    key = os.environ.get("GEMINI_API_KEY") if api_key is None else api_key
     if not key:
         if not mock_fallback:
             raise ValueError("GEMINI_API_KEY not found.")

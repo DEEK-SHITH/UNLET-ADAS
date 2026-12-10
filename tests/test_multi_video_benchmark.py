@@ -69,14 +69,15 @@ def test_scenario_video_generation(tmp_path):
         assert os.path.getsize(info['path']) > 500
 
 
-def test_google_studio_offline_fallbacks():
+def test_google_studio_offline_fallbacks(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     img = np.full((64, 64, 3), 40, dtype=np.uint8)
     enh = np.full((64, 64, 3), 120, dtype=np.uint8)
-    res1 = evaluate_with_google_studio(enh, api_key=None, mock_fallback=True)
+    res1 = evaluate_with_google_studio(enh, api_key="", mock_fallback=True)
     assert 'enhancement_quality_score' in res1
     assert 'adas_safety_verdict' in res1
 
-    res2 = compare_raw_vs_enhanced_with_google_studio(img, enh, api_key=None, mock_fallback=True)
+    res2 = compare_raw_vs_enhanced_with_google_studio(img, enh, api_key="", mock_fallback=True)
     assert 'visibility_improvement_score' in res2
     assert 'recommended_verdict' in res2
 
