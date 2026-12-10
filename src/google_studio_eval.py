@@ -212,21 +212,64 @@ def compare_raw_vs_enhanced_with_google_studio(
         raise
 
 
+def _load_rgb_image(path: str) -> np.ndarray:
+    if not os.path.exists(path):
+        raise SystemExit(f"Error: Image file not found: {path}")
+    bgr = cv2.imread(path)
+    if bgr is None:
+        raise SystemExit(f"Error: Could not decode image file: {path}")
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+
+def _extract_video_frame_rgb(video_path: str, frame_idx: int = 0) -> np.ndarray:
+    if not os.path.exists(video_path):
+        raise SystemExit(f"Error: Video file not found: {video_path}")
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        raise SystemExit(f"Error: Could not open video file: {video_path}")
+    if frame_idx > 0:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+    ret, bgr = cap.read()
+    cap.release()
+    if not ret or bgr is None:
+        raise SystemExit(f"Error: Could not read frame {frame_idx} from {video_path}")
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--image', help='Path to single image to evaluate.')
     parser.add_argument('--compare', nargs=2, metavar=('RAW', 'ENHANCED'), help='Compare raw vs enhanced image.')
+    parser.add_argument('--video', help='Path to MP4 video: extracts frame, enhances via UNLET-ADAS, and compares via Gemini.')
+    parser.add_argument('--frame_idx', type=int, default=0, help='Frame index to sample when using --video.')
     parser.add_argument('--model', default='gemini-2.0-flash', help='Gemini model in Google AI Studio.')
     parser.add_argument('--api_key', help='Google AI Studio API key (or set GEMINI_API_KEY env var).')
     args = parser.parse_args()
 
     if args.compare:
         raw_p, enh_p = args.compare
-        raw_rgb = cv2.cvtColor(cv2.imread(raw_p), cv2.COLOR_BGR2RGB)
-        enh_rgb = cv2.cvtColor(cv2.imread(enh_p), cv2.COLOR_BGR2RGB)
+        raw_rgb = _load_rgb_image(raw_p)
+        enh_rgb = _load_rgb_image(enh_p)
+        res = compare_raw_vs_enhanced_with_google_studio(raw_rgb, enh_rgb, api_key=args.api_key, model_name=args.model)
+    elif args.video:
+        import torch
+        from src.model import build_model
+        from src.enhance import enhance_frame_batch
+
+        raw_rgb = _extract_video_frame_rgb(args.video, frame_idx=args.frame_idx)
+        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        enhancer = build_model().to(device).eval()
+        weights = os.path.join(ROOT, 'app', 'zerodce_cbam_best.pt')
+        if os.path.exists(weights):
+            enhancer.load_state_dict(torch.load(weights, map_location=device))
+        enh_rgb = enhance_frame_batch(
+            enhancer, device, [raw_rgb], size=256, adaptive=True,
+            dark_thresh=0.18, bright_thresh=0.40, orig_frames_rgb=[raw_rgb],
+            preserve_detail=True, target_lum=0.32,
+        )[0]
         res = compare_raw_vs_enhanced_with_google_studio(raw_rgb, enh_rgb, api_key=args.api_key, model_name=args.model)
     elif args.image:
-        img_rgb = cv2.cvtColor(cv2.imread(args.image), cv2.COLOR_BGR2RGB)
+        img_rgb = _load_rgb_image(args.image)
         res = evaluate_with_google_studio(img_rgb, api_key=args.api_key, model_name=args.model)
     else:
         parser.print_help()
