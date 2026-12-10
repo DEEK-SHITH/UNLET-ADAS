@@ -253,17 +253,19 @@ def run_image_pipeline(pil_image: Image.Image, opts: ImageOptions):
 
     if opts.enable_pothole and MODELS.has_pothole:
         enh_rgb, potholes = detect_single_class(
-            MODELS.pothole_yolo, enh_rgb, max(eff_conf, 0.30), opts.det_imgsz,
+            MODELS.pothole_yolo, enh_rgb, min(max(eff_conf, 0.18), 0.25), opts.det_imgsz,
             'Pothole', (255, 165, 0), min_y_ratio=0.35)
         result['potholes'] = potholes
 
     if opts.enable_signs and MODELS.has_signs:
-        enh_rgb, signs = detect_signs(MODELS.sign_yolo, enh_rgb, max(eff_conf, 0.35), opts.det_imgsz)
+        enh_rgb, signs = detect_signs(MODELS.sign_yolo, enh_rgb, min(max(eff_conf, 0.20), 0.28), opts.det_imgsz)
         result['signs'] = signs
 
     if opts.enable_detect and MODELS.has_yolo:
+        raw_hdr_ref = orig_rgb if abs(enh_lum - orig_lum) >= 0.04 else None
         enh_rgb, dets, counts, high_risk = detect_and_draw(
-            MODELS.yolo, enh_rgb, conf=eff_conf, imgsz=opts.det_imgsz, depth_map=depth_map)
+            MODELS.yolo, enh_rgb, conf=eff_conf, imgsz=opts.det_imgsz,
+            depth_map=depth_map, raw_image_np=raw_hdr_ref)
         result['detections'] = dets
         result['counts'] = counts
         result['high_risk'] = high_risk
@@ -512,8 +514,10 @@ def run_live_pipeline(image_bytes: bytes, opts: LiveOptions) -> tuple[bytes, dic
         eff_conf = scene_aware_conf(opts.det_conf, orig_lum, night_boost=0.0)
 
         if run_heavy or not LIVE_DET_CACHE['last_dets']:
+            raw_hdr_ref = frame_rgb if (opts.quality_mode == 'quality' and abs(enh_lum - orig_lum) >= 0.04) else None
             enh_rgb, dets, counts, high_risk = detect_and_draw(
-                det_model, enh_rgb, conf=eff_conf, imgsz=live_imgsz
+                det_model, enh_rgb, conf=eff_conf, imgsz=live_imgsz,
+                raw_image_np=raw_hdr_ref
             )
             # In live webcam view, the person sitting at the camera is the operator, not a collision hazard
             for d in dets:

@@ -430,7 +430,10 @@ class MultiVideoBenchmark:
             # Run Vehicle + Hazard detection on every 2nd frame for speed while maintaining temporal sampling
             if self.yolo is not None and (i % 2 == 0):
                 _, raw_dets, _, _ = detect_and_draw(self.yolo, raw_f, conf=0.22, imgsz=480)
-                _, enh_dets, _, _ = detect_and_draw(self.yolo, enh_f, conf=0.22, imgsz=480)
+                raw_hdr_ref = raw_f if abs(el - rl) >= 0.04 else None
+                _, enh_dets, _, _ = detect_and_draw(
+                    self.yolo, enh_f, conf=0.22, imgsz=480, raw_image_np=raw_hdr_ref
+                )
                 raw_dets_total += len(raw_dets)
                 enh_dets_total += len(enh_dets)
 

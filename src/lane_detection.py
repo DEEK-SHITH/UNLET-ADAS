@@ -216,6 +216,17 @@ def detect_lanes(frame_rgb, canny_lo=50, canny_hi=150,
     if canny_lo == 50 and canny_hi == 150 and float(gray[int(h * 0.55):, :].mean()) > 45.0:
         eff_lo, eff_hi = 68, 190
     edges = cv2.Canny(blurred, eff_lo, eff_hi)
+
+    # White & yellow lane color emphasis (rescues faint markings under amber streetlamps)
+    if canny_lo == 50 and canny_hi == 150 and h >= 64 and w >= 64:
+        hsv = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2HSV)
+        white_mask = cv2.inRange(hsv, np.array([0, 0, 175]), np.array([180, 55, 255]))
+        yellow_mask = cv2.inRange(hsv, np.array([12, 45, 90]), np.array([38, 255, 255]))
+        color_mask = cv2.bitwise_or(white_mask, yellow_mask)
+        if int(color_mask.max()) > 0:
+            edges_color = cv2.Canny(cv2.GaussianBlur(color_mask, (5, 5), 0), 50, 150)
+            edges = cv2.bitwise_or(edges, edges_color)
+
     roi_edges = _region_of_interest(edges, roi_top=roi_top, roi_bottom=roi_bottom)
 
     segments = cv2.HoughLinesP(

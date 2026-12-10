@@ -1,8 +1,8 @@
 {
   "total_scenarios": 5,
-  "passed_scenarios": 4,
-  "pass_rate_pct": 80.0,
-  "mean_operational_video_score": 90.5,
+  "passed_scenarios": 5,
+  "pass_rate_pct": 100.0,
+  "mean_operational_video_score": 92.1,
   "overall_6module_combined_score": 86.4,
   "module_scores": {
     "1_lowlight_enhancer_operational": 98.5,
@@ -32,14 +32,14 @@
       "mAP50_95_pct": 65.0
     }
   },
-  "status": "PARTIAL_PASS",
+  "status": "ALL_PASS",
   "scenarios": {
     "scenario_1_night_highway": {
       "status": "PASS",
       "scenario_type": "night_highway",
       "operational_score": 98.9,
       "frames_evaluated": 20,
-      "enhancer_fps": 6.5,
+      "enhancer_fps": 6.6,
       "enhancement": {
         "raw_lum": 0.0456,
         "enh_lum": 0.1809,
@@ -79,11 +79,11 @@
       }
     },
     "scenario_2_urban_traffic_lowlight": {
-      "status": "CONDITIONAL",
+      "status": "PASS",
       "scenario_type": "paired_lowlight_traffic",
-      "operational_score": 78.4,
+      "operational_score": 81.4,
       "frames_evaluated": 20,
-      "enhancer_fps": 7.5,
+      "enhancer_fps": 7.6,
       "enhancement": {
         "raw_lum": 0.0576,
         "enh_lum": 0.381,
@@ -98,11 +98,11 @@
       "vehicle_detection": {
         "ref_detections": 22,
         "raw_detections": 15,
-        "enh_detections": 15,
+        "enh_detections": 20,
         "raw_recall_pct": 40.9,
-        "enh_recall_pct": 50.0,
-        "det_gain_pct": 0.0,
-        "module_score": 56.8
+        "enh_recall_pct": 54.5,
+        "det_gain_pct": 33.3,
+        "module_score": 64.7
       },
       "potholes": {
         "raw_detections": 1,
@@ -113,7 +113,7 @@
       },
       "lanes": {
         "raw_continuity_pct": 0.0,
-        "enh_continuity_pct": 55.0,
+        "enh_continuity_pct": 0.0,
         "module_score": null
       },
       "depth": {
@@ -127,7 +127,7 @@
       "scenario_type": "weather_glare",
       "operational_score": 98.9,
       "frames_evaluated": 20,
-      "enhancer_fps": 7.4,
+      "enhancer_fps": 6.5,
       "enhancement": {
         "raw_lum": 0.078,
         "enh_lum": 0.3346,
@@ -171,7 +171,7 @@
       "scenario_type": "indian_street",
       "operational_score": 88.3,
       "frames_evaluated": 20,
-      "enhancer_fps": 8.5,
+      "enhancer_fps": 8.7,
       "enhancement": {
         "raw_lum": 0.3006,
         "enh_lum": 0.3204,
@@ -200,8 +200,8 @@
         "enh_detections": 0
       },
       "lanes": {
-        "raw_continuity_pct": 25.0,
-        "enh_continuity_pct": 100.0,
+        "raw_continuity_pct": 20.0,
+        "enh_continuity_pct": 60.0,
         "module_score": null
       },
       "depth": {
@@ -213,9 +213,9 @@
     "scenario_5_day_dusk_transition": {
       "status": "PASS",
       "scenario_type": "day_dusk_transition",
-      "operational_score": 88.1,
+      "operational_score": 92.8,
       "frames_evaluated": 20,
-      "enhancer_fps": 6.6,
+      "enhancer_fps": 6.5,
       "enhancement": {
         "raw_lum": 0.2536,
         "enh_lum": 0.3901,
@@ -230,11 +230,11 @@
       "vehicle_detection": {
         "ref_detections": null,
         "raw_detections": 18,
-        "enh_detections": 16,
+        "enh_detections": 19,
         "raw_recall_pct": null,
         "enh_recall_pct": null,
-        "det_gain_pct": -11.1,
-        "module_score": 75.6
+        "det_gain_pct": 5.6,
+        "module_score": 89.7
       },
       "potholes": {
         "raw_detections": 1,
@@ -244,8 +244,8 @@
         "enh_detections": 0
       },
       "lanes": {
-        "raw_continuity_pct": 15.0,
-        "enh_continuity_pct": 5.0,
+        "raw_continuity_pct": 20.0,
+        "enh_continuity_pct": 0.0,
         "module_score": null
       },
       "depth": {
@@ -255,5 +255,5 @@
       }
     }
   },
-  "evaluation_timestamp": "2026-12-10 23:58:37"
+  "evaluation_timestamp": "2026-12-11 00:11:42"
 }

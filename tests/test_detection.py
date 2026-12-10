@@ -144,3 +144,30 @@ def test_disambiguate_vehicle_class():
 
     # 3. High-confidence bus even near bottom edge stays Bus
     assert _disambiguate_vehicle_class('Bus', 50, 800, 650, 1200, frame_w, frame_h, conf=0.88) == 'Bus'
+
+
+def test_detect_and_draw_dual_exposure_fusion():
+    from src.detection import detect_and_draw
+
+    class _FakeTwoExposureYolo:
+        def __call__(self, img, **kwargs):
+            # img mean < 50 simulates dark raw exposure finding a bright-headlight Car on left;
+            # img mean >= 50 simulates enhanced frame finding a Pedestrian on right + same Car.
+            if float(img.mean()) < 50.0:
+                boxes = [
+                    _FakeBox([20, 200, 120, 300], 0.65, 2),   # Left headlight-car only in raw
+                    _FakeBox([400, 200, 500, 320], 0.45, 2),  # Overlapping center-right car
+                ]
+            else:
+                boxes = [
+                    _FakeBox([405, 202, 505, 322], 0.55, 2),  # Enhanced center-right car
+                    _FakeBox([550, 220, 590, 330], 0.60, 0),  # Dark curb person unlocked by enhancement
+                ]
+            return [_FakeResult(boxes)]
+
+    enh = np.full((360, 640, 3), 120, dtype=np.uint8)
+    raw = np.full((360, 640, 3), 20, dtype=np.uint8)
+    _, dets, counts, _ = detect_and_draw(_FakeTwoExposureYolo(), enh, conf=0.25, raw_image_np=raw)
+    assert counts.get('Car', 0) == 2
+    assert counts.get('Person', 0) == 1
+    assert len(dets) == 3

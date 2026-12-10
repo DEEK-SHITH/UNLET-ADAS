@@ -632,10 +632,13 @@ def _draw_detection(img_bgr, x1, y1, x2, y2, label, risk):
 
 
 def detect_and_draw(yolo, image_np, conf=0.25, imgsz=640, depth_map=None,
-                     class_map=None):
+                     class_map=None, raw_image_np=None):
     """
     Single-frame ADAS object detection and annotation with vehicle disambiguation
-    and traffic signal coherence. Returns (annotated_rgb, det_list, counts, high_risk).
+    and traffic signal coherence. When raw_image_np is supplied, fuses non-overlapping
+    high-confidence detections from the un-tonemapped raw exposure (dual-exposure HDR
+    perception) to preserve bright headlight-lit vehicles alongside dark enhanced ones.
+    Returns (annotated_rgb, det_list, counts, high_risk).
     """
     if class_map is None:
         class_map = ADAS_CLASSES
@@ -675,6 +678,39 @@ def detect_and_draw(yolo, image_np, conf=0.25, imgsz=640, depth_map=None,
                 'box': [x1, y1, x2, y2],
                 'confirmed': True,
             })
+
+    # Optional Dual-Exposure Complementary Fusion from raw exposure (preserves bright headlight vehicles)
+    if raw_image_np is not None:
+        raw_conf = max(conf, 0.25)
+        raw_res = yolo(raw_image_np, conf=raw_conf, imgsz=imgsz, verbose=False)[0]
+        for box in raw_res.boxes:
+            cls_id = int(box.cls[0])
+            if cls_id not in class_map:
+                continue
+            rname, _ = class_map[cls_id]
+            if rname == 'Traffic Light':
+                continue
+            rconf = float(box.conf[0])
+            rx1, ry1, rx2, ry2 = map(int, box.xyxy[0])
+            rname = _disambiguate_vehicle_class(rname, rx1, ry1, rx2, ry2, w, h, conf=rconf, image_np=raw_image_np)
+            rname = _disambiguate_animal_class(rname, rx1, ry1, rx2, ry2, w, h, conf=rconf)
+            # Only add if it does not significantly overlap an already-captured enhanced detection
+            overlaps = False
+            for cand in raw_candidates:
+                cx1, cy1, cx2, cy2 = cand['box']
+                inter = max(0, min(rx2, cx2) - max(rx1, cx1)) * max(0, min(ry2, cy2) - max(ry1, cy1))
+                a1 = max((rx2 - rx1) * (ry2 - ry1), 1)
+                a2 = max((cx2 - cx1) * (cy2 - cy1), 1)
+                if inter / max(a1 + a2 - inter, 1) >= 0.35:
+                    overlaps = True
+                    break
+            if not overlaps:
+                raw_candidates.append({
+                    'name': rname,
+                    'conf': round(rconf, 3),
+                    'box': [rx1, ry1, rx2, ry2],
+                    'confirmed': True,
+                })
 
     # Coherence filters: merge fragmented traffic lights and remove overlapping duplicate boxes
     filtered_dets = _merge_overlapping_traffic_lights(raw_candidates)
