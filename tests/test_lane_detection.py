@@ -13,7 +13,8 @@ import numpy as np
 import pytest
 
 from src.lane_detection import (
-    _average_slope_line, detect_lanes, draw_lanes, estimate_dashboard_cutoff,
+    _fit_lane_curve, check_lane_departure, detect_lanes, draw_lanes,
+    estimate_dashboard_cutoff,
 )
 
 
@@ -57,18 +58,18 @@ def test_detect_lanes_does_not_crash_on_tiny_frame():
     assert right is None
 
 
-def test_average_slope_line_none_for_empty_input():
-    assert _average_slope_line([], h=300) is None
+def test_fit_lane_curve_none_for_empty_input():
+    assert _fit_lane_curve([], h=300) is None
 
 
-def test_average_slope_line_uses_median_not_mean():
-    # One wild outlier segment shouldn't swing the extrapolated line
+def test_fit_lane_curve_uses_median_not_mean():
+    # One wild outlier segment shouldn't swing the linear baseline
     # far off from where the consistent segments point.
     h = 300
     consistent = [(100, 300, 120, 200)] * 5
     outlier = [(100, 300, 500, 0)]  # near-horizontal outlier slope
-    line_with_outlier = _average_slope_line(consistent + outlier, h)
-    line_without_outlier = _average_slope_line(consistent, h)
+    line_with_outlier = _fit_lane_curve(consistent + outlier, h)
+    line_without_outlier = _fit_lane_curve(consistent, h)
 
     assert line_with_outlier is not None
     assert line_without_outlier is not None
@@ -79,17 +80,18 @@ def test_average_slope_line_uses_median_not_mean():
         line_without_outlier[0], abs=2)
 
 
-def test_average_slope_line_never_extrapolates_above_topmost_segment():
+def test_fit_lane_curve_never_extrapolates_above_topmost_segment():
     # y_top_frac would put the line very high up, but no segment was
     # seen that high -- the line must stop at the topmost evidence,
     # not stretch past it (the "lines crossing high in the sky" defect
-    # this function's docstring specifically calls out).
+    # this function guards against).
     h = 300
     lines = [(100, 300, 110, 280)]  # only seen down to y=280
-    result = _average_slope_line(lines, h, y_top_frac=0.1)  # would be y=30
+    result = _fit_lane_curve(lines, h, y_top_frac=0.1)  # would be y=30
     assert result is not None
-    _, _, _, y2 = result
+    _, _, _, y2, curve_pts = result
     assert y2 >= 280
+    assert curve_pts is not None and len(curve_pts) > 0
 
 
 def test_never_cross_invariant_suppresses_a_crossing_pair():
@@ -242,9 +244,10 @@ def test_lane_tracker_bridges_short_dropout_and_expires():
 
     # Frame 2 & 3 (dropouts <= max_missing): tracker holds previous lines
     l2, r2 = detect_lanes(blank_frame, tracker=tracker)
-    assert l2 == l1 and r2 == r1
+    assert l2[:4] == l1[:4] and r2[:4] == r1[:4]
+    assert np.array_equal(l2[4], l1[4]) and np.array_equal(r2[4], r1[4])
     l3, r3 = detect_lanes(blank_frame, tracker=tracker)
-    assert l3 == l1 and r3 == r1
+    assert l3[:4] == l1[:4] and r3[:4] == r1[:4]
 
     # Frame 4 (exceeds max_missing=2): tracker expires held lines
     l4, r4 = detect_lanes(blank_frame, tracker=tracker)

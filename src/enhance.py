@@ -264,7 +264,8 @@ def enhance_frame_batch(model, device, frames_rgb,
                         size=256, adaptive=True,
                         dark_thresh=0.26, bright_thresh=0.38,
                         interp_mode='bilinear', fast_color=False, smoother=None,
-                        orig_frames_rgb=None, preserve_detail=True):
+                        orig_frames_rgb=None, preserve_detail=True,
+                        target_lum=0.32):
     """
     Enhance a batch of full-resolution video frames.
     Input : list of (H,W,3) uint8 RGB arrays, all the same size
@@ -281,6 +282,7 @@ def enhance_frame_batch(model, device, frames_rgb,
         if max(weights) < 0.02:
             return [f.copy() for f in frames_rgb]
     else:
+        lums = [0.0] * len(frames_rgb)
         weights = [1.0] * len(frames_rgb)
 
     arr_full = np.stack(frames_rgb).astype(np.float32) / 255.0
@@ -290,6 +292,18 @@ def enhance_frame_batch(model, device, frames_rgb,
     enh_full, _ = model.enhance_full_res(t_full, proxy_size=size, interp_mode=interp_mode, smoother=smoother)
 
     if adaptive:
+        if target_lum is not None:
+            enh_sub_lums = enh_full[:, :, ::16, ::16].mean(dim=(1, 2, 3)).cpu().tolist()
+            capped_weights = []
+            for l0, l1, w in zip(lums, enh_sub_lums, weights):
+                # Only apply exposure headroom cap when input is already moderately lit (l0 > 0.18);
+                # truly dark scenes (l0 <= 0.18) retain full neural enhancement.
+                if l0 > 0.18 and l1 > l0 + 1e-4:
+                    headroom = max(0.0, (target_lum - l0) / (l1 - l0))
+                    capped_weights.append(min(w, headroom))
+                else:
+                    capped_weights.append(w)
+            weights = capped_weights
         alphas = torch.tensor(weights, device=device, dtype=torch.float32).view(-1, 1, 1, 1)
         enh_full = t_full * (1 - alphas) + enh_full * alphas
 
@@ -329,11 +343,13 @@ def enhance_frame_batch(model, device, frames_rgb,
                 cc = frame
             else:
                 cc = correct_color_cast(frame, strength=0.6 * w)
-            sh = sharpen_frame(cc, amount=0.20 * w)
             if preserve_detail and orig_f is not None:
-                sh = preserve_native_details(sh, orig_f, weight=0.45 * w)
+                # Noise-cored native detail retention avoids the ringing artifacts of unsharp masking
+                out_f = preserve_native_details(cc, orig_f, weight=0.40 * w)
+            else:
+                out_f = sharpen_frame(cc, amount=0.06 * w)
             # Anti-glare suppression on bright high-beam headlight sources
-            sh = suppress_headlight_glare(sh, thresh=0.86, max_attenuation=0.35 * w)
+            sh = suppress_headlight_glare(out_f, thresh=0.86, max_attenuation=0.35 * w)
             res.append(sh)
     return res
 

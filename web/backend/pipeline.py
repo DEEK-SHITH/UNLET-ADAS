@@ -423,6 +423,7 @@ class LiveOptions:
 
 
 LIVE_ENHANCE_SMOOTHER = TemporalEnhanceSmoother(gamma=0.70)
+LIVE_LANE_TRACKER = LaneTracker(alpha=0.50, max_missing=4)
 
 LIVE_DET_CACHE = {
     'last_dets': [],
@@ -474,10 +475,11 @@ def run_live_pipeline(image_bytes: bytes, opts: LiveOptions) -> tuple[bytes, dic
         enhanced_list = enhance_frame_batch(
             MODELS.enhancer, MODELS.device, [frame_rgb],
             size=proxy_sz, adaptive=opts.adaptive,
-            dark_thresh=0.22, bright_thresh=0.62,
+            dark_thresh=0.18, bright_thresh=0.40,
             interp_mode='bilinear', fast_color=True,
             orig_frames_rgb=[frame_rgb], preserve_detail=True,
             smoother=LIVE_ENHANCE_SMOOTHER,
+            target_lum=0.32,
         )
         enh_rgb = enhanced_list[0]
         enh_lum = float(enh_rgb[::16, ::16].mean() / 255.0)
@@ -489,7 +491,7 @@ def run_live_pipeline(image_bytes: bytes, opts: LiveOptions) -> tuple[bytes, dic
     high_risk = False
 
     if opts.enable_lanes:
-        left, right = detect_lanes(enh_rgb)
+        left, right = detect_lanes(enh_rgb, tracker=LIVE_LANE_TRACKER)
         if left is not None or right is not None:
             enh_rgb = draw_lanes(enh_rgb, left, right, frame_idx=LIVE_DET_CACHE['frame_idx'])
 
@@ -715,7 +717,7 @@ def run_video_job(job_id: str, input_path: str, output_dir: str, opts: VideoOpti
                 if opts.enable_pothole and MODELS.has_pothole:
                     if run_heavy or not last_pot_boxes:
                         pot_res = MODELS.pothole_yolo(
-                            enh_rgb, conf=max(frame_conf, 0.30), imgsz=eff_imgsz, verbose=False)[0]
+                            enh_rgb, conf=min(max(frame_conf, 0.18), 0.24), imgsz=eff_imgsz, verbose=False)[0]
                         last_pot_boxes = []
                         h_enh = enh_rgb.shape[0]
                         for box in pot_res.boxes:

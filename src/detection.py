@@ -329,11 +329,21 @@ def _is_auto_rickshaw(patch, box_w, box_h, original_class, conf=1.0, frame_w=192
     # Disambiguation logic based on COCO YOLO initial prediction:
     if original_class == 'Truck':
         # COCO consistently mislabels auto-rickshaws as 'Truck' due to their open rear and boxy canopy.
-        # If it has rickshaw colors, or if it is an upright/compact vehicle (0.62 <= W/H <= 1.25)
-        # without heavy truck cargo rear characteristics:
+        # If it has rickshaw colors (yellow/green livery), it is definitely an auto-rickshaw:
         if has_rickshaw_colors:
             return True
-        if 0.62 <= aspect <= 1.25 and box_w <= 0.45 * frame_w:
+        # Without explicit rickshaw colors, only reclassify if confidence is marginal (ambiguous prediction)
+        # and box is upright/compact (so confident freight trucks remain 'Truck'):
+        if patch is None:
+            if conf < 0.60 and 0.65 <= aspect <= 1.15 and box_w <= 0.25 * frame_w:
+                return True
+        else:
+            if conf < 0.60 and 0.62 <= aspect <= 1.20 and box_w <= 0.35 * frame_w:
+                return True
+
+    elif original_class == 'Bus':
+        # Compact three-wheelers with strong green/yellow livery are occasionally predicted as 'Bus'
+        if has_rickshaw_colors and 0.55 <= aspect <= 1.25 and box_w <= 0.45 * frame_w:
             return True
 
     elif original_class == 'Car':
@@ -375,7 +385,7 @@ def _disambiguate_vehicle_class(name, x1, y1, x2, y2, frame_w, frame_h, conf=1.0
             patch = image_np[py1:py2, px1:px2]
 
     # Auto-Rickshaw disambiguation
-    if name in ('Truck', 'Car', 'Motorcycle'):
+    if name in ('Truck', 'Bus', 'Car', 'Motorcycle'):
         if _is_auto_rickshaw(patch, box_w, box_h, name, conf=conf, frame_w=frame_w):
             return 'Auto-Rickshaw'
 
@@ -838,7 +848,7 @@ def redraw_cached_detections(image_np, det_list):
         x1, y1, x2, y2 = d['box']
         label = d.get('label') or f"{d['name']} · {d.get('risk', 'LOW')}"
         _draw_detection(img_bgr, x1, y1, x2, y2, label, d.get('risk', 'LOW'))
-    return cv2.cvtColor(img_bgr, cv2.COLOR_RGB2BGR)
+    return cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
 
 def detect_single_class(yolo, image_rgb, conf, imgsz, label_prefix, color,

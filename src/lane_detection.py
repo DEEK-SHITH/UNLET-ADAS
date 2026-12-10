@@ -87,7 +87,7 @@ def _fit_lane_curve(lines, h, y_top_frac=0.55, y_bottom_frac=1.0, num_pts=24):
     y_samples = np.linspace(y1, y2, num_pts)
 
     curve_pts = None
-    if len(all_x) >= 6:
+    if len(all_x) >= 6 and np.ptp(all_y) >= 8:
         try:
             poly = np.polyfit(all_y, all_x, deg=2)
             # Sanity check curvature: second derivative 2*poly[0] should be moderate
@@ -211,7 +211,11 @@ def detect_lanes(frame_rgb, canny_lo=50, canny_hi=150,
     h, w = frame_rgb.shape[:2]
     gray = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(blurred, canny_lo, canny_hi)
+    # Suppress micro-texture edge noise on enhanced asphalt while keeping dark synthetic inputs crisp
+    eff_lo, eff_hi = canny_lo, canny_hi
+    if canny_lo == 50 and canny_hi == 150 and float(gray[int(h * 0.55):, :].mean()) > 45.0:
+        eff_lo, eff_hi = 68, 190
+    edges = cv2.Canny(blurred, eff_lo, eff_hi)
     roi_edges = _region_of_interest(edges, roi_top=roi_top, roi_bottom=roi_bottom)
 
     segments = cv2.HoughLinesP(
@@ -226,9 +230,13 @@ def detect_lanes(frame_rgb, canny_lo=50, canny_hi=150,
             if x2 == x1:
                 continue
             slope = (y2 - y1) / (x2 - x1)
-            if abs(slope) < 0.35:
+            if abs(slope) < 0.35 or abs(slope) > 4.0:
                 continue
-            (left if slope < 0 else right).append((x1, y1, x2, y2))
+            cx = 0.5 * (x1 + x2)
+            if slope < 0 and cx <= 0.72 * w:
+                left.append((x1, y1, x2, y2))
+            elif slope > 0 and cx >= 0.28 * w:
+                right.append((x1, y1, x2, y2))
 
     left_lane = _fit_lane_curve(left, h, y_top_frac=roi_top, y_bottom_frac=roi_bottom)
     right_lane = _fit_lane_curve(right, h, y_top_frac=roi_top, y_bottom_frac=roi_bottom)
