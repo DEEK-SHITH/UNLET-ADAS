@@ -19,6 +19,7 @@ from src.benchmark_multi_video import (
     compute_contrast,
     compute_frame_luminance,
     create_scenario_test_videos,
+    discover_video_dir_scenarios,
     laplacian_variance,
     read_training_detector_metrics,
 )
@@ -118,3 +119,12 @@ def test_multivideo_eval_honest_scoring(tmp_path):
     assert res['enhancement']['sharpness_ratio'] > 0.0
     if bench.midas is not None:
         assert res['depth']['valid_frames'] >= 1
+
+
+def test_discover_video_dir_scenarios(tmp_path):
+    for name in ('alpha.mp4', 'beta.mp4', 'notes.txt'):
+        p = tmp_path / name
+        p.write_bytes(b'dummy')
+    found = discover_video_dir_scenarios(str(tmp_path))
+    assert set(found.keys()) == {'alpha', 'beta'}
+    assert found['alpha']['even_sample'] is True

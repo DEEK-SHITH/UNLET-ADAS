@@ -262,10 +262,10 @@ class TemporalEnhanceSmoother:
 @torch.no_grad()
 def enhance_frame_batch(model, device, frames_rgb,
                         size=256, adaptive=True,
-                        dark_thresh=0.26, bright_thresh=0.38,
+                        dark_thresh=0.08, bright_thresh=0.38,
                         interp_mode='bilinear', fast_color=False, smoother=None,
                         orig_frames_rgb=None, preserve_detail=True,
-                        target_lum=0.32):
+                        target_lum=0.30):
     """
     Enhance a batch of full-resolution video frames.
     Input : list of (H,W,3) uint8 RGB arrays, all the same size

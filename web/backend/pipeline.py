@@ -475,11 +475,11 @@ def run_live_pipeline(image_bytes: bytes, opts: LiveOptions) -> tuple[bytes, dic
         enhanced_list = enhance_frame_batch(
             MODELS.enhancer, MODELS.device, [frame_rgb],
             size=proxy_sz, adaptive=opts.adaptive,
-            dark_thresh=0.18, bright_thresh=0.40,
+            dark_thresh=0.08, bright_thresh=0.38,
             interp_mode='bilinear', fast_color=True,
             orig_frames_rgb=[frame_rgb], preserve_detail=True,
             smoother=LIVE_ENHANCE_SMOOTHER,
-            target_lum=0.32,
+            target_lum=0.30,
         )
         enh_rgb = enhanced_list[0]
         enh_lum = float(enh_rgb[::16, ::16].mean() / 255.0)

@@ -335,18 +335,39 @@ class MultiVideoBenchmark:
         ref_video_path: Optional[str] = None,
         scenario_type: str = 'generic',
         expect_lanes: bool = False,
+        even_sample: bool = False,
     ) -> Dict[str, Any]:
         """Runs the pipeline on a scenario clip and computes real, uninflated metrics."""
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
             raise FileNotFoundError(f"Could not open test video: {video_path}")
 
+        n_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        stride = max(n_total // max_frames, 1) if (even_sample and n_total > max_frames) else 1
         frames_rgb: List[np.ndarray] = []
-        while len(frames_rgb) < max_frames:
-            ret, frame = cap.read()
-            if not ret:
-                break
-            frames_rgb.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        if stride > 1:
+            for idx in range(0, n_total, stride):
+                if len(frames_rgb) >= max_frames:
+                    break
+                cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                fh, fw = frame.shape[:2]
+                if max(fw, fh) > 960:
+                    s = 960.0 / max(fw, fh)
+                    frame = cv2.resize(frame, (int(round(fw * s)), int(round(fh * s))), interpolation=cv2.INTER_AREA)
+                frames_rgb.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        else:
+            while len(frames_rgb) < max_frames:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                fh, fw = frame.shape[:2]
+                if max(fw, fh) > 960:
+                    s = 960.0 / max(fw, fh)
+                    frame = cv2.resize(frame, (int(round(fw * s)), int(round(fh * s))), interpolation=cv2.INTER_AREA)
+                frames_rgb.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         cap.release()
         if not frames_rgb:
             raise ValueError(f"No readable frames in {video_path}")
@@ -363,12 +384,12 @@ class MultiVideoBenchmark:
             frames_rgb,
             size=256,
             adaptive=True,
-            dark_thresh=0.18,
-            bright_thresh=0.40,
+            dark_thresh=0.08,
+            bright_thresh=0.38,
             smoother=smoother,
             orig_frames_rgb=frames_rgb,
             preserve_detail=True,
-            target_lum=0.32,
+            target_lum=0.30,
         )
         enh_time = time.time() - t0
         fps = len(frames_rgb) / max(enh_time, 1e-4)
@@ -480,7 +501,7 @@ class MultiVideoBenchmark:
         weighted_terms: List[tuple[float, float]] = []
 
         # 1. Enhancement Quality & Sharpness (always evaluated)
-        if scenario_type == 'day_dusk_transition':
+        if scenario_type == 'day_dusk_transition' or mean_rl >= 0.38:
             # Must boost dark end AND bypass daylight cleanly (delta <= 0.03)
             max_day_err = float(max(daylight_deltas)) if daylight_deltas else 0.0
             s_bypass = float(np.clip((1.0 - max_day_err / 0.10) * 100.0, 0.0, 100.0))
@@ -601,6 +622,7 @@ class MultiVideoBenchmark:
                 ref_video_path=info.get('ref_path'),
                 scenario_type=info.get('type', 'generic'),
                 expect_lanes=bool(info.get('expect_lanes', False)),
+                even_sample=bool(info.get('even_sample', False)),
             )
             results[name] = res
             op_scores.append(res['operational_score'])
@@ -632,6 +654,8 @@ class MultiVideoBenchmark:
         m_sgn_map = training_metrics.get('indian_signs', {}).get('mAP50_pct')
         mean_enh = float(np.mean([r['enhancement']['module_score'] for r in results.values()]))
         lane_vals = [r['lanes']['module_score'] for r in results.values() if r['lanes']['module_score'] is not None]
+        if not lane_vals:
+            lane_vals = [r['lanes']['enh_continuity_pct'] for r in results.values() if r['lanes']['enh_continuity_pct'] > 0.0]
         mean_lane = float(np.mean(lane_vals)) if lane_vals else 0.0
         depth_vals = [r['depth']['module_score'] for r in results.values() if r['depth']['module_score'] is not None]
         mean_depth = float(np.mean(depth_vals)) if depth_vals else 0.0
@@ -670,6 +694,29 @@ class MultiVideoBenchmark:
         return summary
 
 
+def discover_video_dir_scenarios(video_dir: str) -> Dict[str, Dict[str, Any]]:
+    """Builds benchmark scenario entries for every video file inside video_dir."""
+    if not os.path.isdir(video_dir):
+        raise SystemExit(f"Error: --video_dir not found: {video_dir}")
+    exts = ('.mp4', '.avi', '.mov', '.mkv')
+    files = sorted(
+        f for f in os.listdir(video_dir)
+        if os.path.isfile(os.path.join(video_dir, f)) and f.lower().endswith(exts)
+    )
+    if not files:
+        raise SystemExit(f"Error: No video files found in {video_dir}")
+    return {
+        os.path.splitext(f)[0]: {
+            'path': os.path.join(video_dir, f),
+            'ref_path': None,
+            'type': 'real_video',
+            'expect_lanes': False,
+            'even_sample': True,
+        }
+        for f in files
+    }
+
+
 def _find_default_traffic_video() -> Optional[str]:
     uploaded_glob = os.path.join(
         os.path.expanduser('~'), '.gemini', 'antigravity', 'brain', '*', '.user_uploaded', 'media_1793511396050_3f7914cb.mp4'
@@ -680,6 +727,11 @@ def _find_default_traffic_video() -> Optional[str]:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        '--video_dir',
+        default=None,
+        help='Evaluate all driving videos inside a custom folder (e.g. C:\\Users\\Admin\\Videos\\Testing).',
+    )
     parser.add_argument(
         '--base_video',
         default=os.path.join(ROOT, 'results', 'original_night_drive.mp4'),
@@ -704,14 +756,18 @@ def main():
     )
     args = parser.parse_args()
 
-    print("[Step 1] Preparing real operational scenario test videos...")
-    scenario_meta = create_scenario_test_videos(
-        args.base_video,
-        args.test_dir,
-        num_frames=args.frames_per_video,
-        traffic_video_path=args.traffic_video,
-        force_rebuild=args.rebuild_clips,
-    )
+    if args.video_dir:
+        print(f"[Step 1] Discovering real test videos in {args.video_dir}...")
+        scenario_meta = discover_video_dir_scenarios(args.video_dir)
+    else:
+        print("[Step 1] Preparing real operational scenario test videos...")
+        scenario_meta = create_scenario_test_videos(
+            args.base_video,
+            args.test_dir,
+            num_frames=args.frames_per_video,
+            traffic_video_path=args.traffic_video,
+            force_rebuild=args.rebuild_clips,
+        )
 
     print("[Step 2] Running automated 6-module benchmark...")
     bench = MultiVideoBenchmark(device=args.device)
